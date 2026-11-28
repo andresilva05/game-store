@@ -2,6 +2,7 @@ package edu.ifsp.games.gamestore.service;
 
 import edu.ifsp.games.gamestore.config.ConnectionFactory;
 import edu.ifsp.games.gamestore.dao.PedidoDAO;
+import edu.ifsp.games.gamestore.dao.ProdutoDAO;
 import edu.ifsp.games.gamestore.exception.RegraNegocioException;
 import edu.ifsp.games.gamestore.model.ItemPedido;
 import edu.ifsp.games.gamestore.model.Pedido;
@@ -14,6 +15,8 @@ import java.util.UUID;
 
 public class PedidoService {
     private PedidoDAO pedidoDAO = new PedidoDAO();
+    private ProdutoDAO produtoDAO = new ProdutoDAO();
+
 
     public void finalizarCompra(Pedido pedido) {
 
@@ -35,9 +38,13 @@ public class PedidoService {
 
             try {
                 pedidoDAO.inserirPedido(pedido, conn);
-
                 for (ItemPedido item : pedido.getItens()) {
                     item.setPedidoId(pedido.getId());
+                    boolean estoqueBaixado =  produtoDAO.baixarEstoque(item.getProdutoId(), 1, conn);
+                    if (!estoqueBaixado)  {
+                        conn.rollback();
+                        throw new RegraNegocioException("Estoque insuficiente ou produto indisponível.");
+                    }
                     pedidoDAO.inserirItem(item, conn);
 
                 }
@@ -50,7 +57,7 @@ public class PedidoService {
 
                 throw new RegraNegocioException("Erro ao processar o pedido. A compra foi cancelada por segurança.");
             }
-        } catch (Exception e) {
+        } catch (SQLException e) {
             throw new RuntimeException(e);
         }
     }

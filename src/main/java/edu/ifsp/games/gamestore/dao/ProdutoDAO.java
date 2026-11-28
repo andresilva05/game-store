@@ -12,7 +12,7 @@ public class ProdutoDAO {
 
     public void inserir(Produto produto) {
         String sql = "INSERT INTO produto (plataforma_id, titulo, valor_credito, preco_venda, estoque, ativo) " +
-                     "VALUES (?, ?, ?, ?, ?, ?)";
+                "VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
@@ -37,10 +37,10 @@ public class ProdutoDAO {
 
     public List<Produto> listarTodos() {
         String sql = "SELECT p.id, p.plataforma_id, p.titulo, p.valor_credito, p.preco_venda, p.estoque, p.ativo, " +
-                     "       plat.nome AS plataforma_nome " +
-                     "FROM produto p " +
-                     "INNER JOIN plataforma plat ON p.plataforma_id = plat.id " +
-                     "ORDER BY p.id DESC";
+                "       plat.nome AS plataforma_nome " +
+                "FROM produto p " +
+                "INNER JOIN plataforma plat ON p.plataforma_id = plat.id " +
+                "ORDER BY p.id DESC";
         List<Produto> produtos = new ArrayList<>();
 
         try (Connection conn = ConnectionFactory.getConnection();
@@ -59,10 +59,10 @@ public class ProdutoDAO {
     public List<Produto> listarAtivos(Integer plataformaId, String busca) {
         StringBuilder sql = new StringBuilder(
                 "SELECT p.id, p.plataforma_id, p.titulo, p.valor_credito, p.preco_venda, p.estoque, p.ativo, " +
-                "       plat.nome AS plataforma_nome " +
-                "FROM produto p " +
-                "INNER JOIN plataforma plat ON p.plataforma_id = plat.id " +
-                "WHERE p.ativo = TRUE "
+                        "       plat.nome AS plataforma_nome " +
+                        "FROM produto p " +
+                        "INNER JOIN plataforma plat ON p.plataforma_id = plat.id " +
+                        "WHERE p.ativo = TRUE "
         );
 
         if (plataformaId != null && plataformaId > 0) {
@@ -99,10 +99,10 @@ public class ProdutoDAO {
 
     public Produto buscarPorId(int id) {
         String sql = "SELECT p.id, p.plataforma_id, p.titulo, p.valor_credito, p.preco_venda, p.estoque, p.ativo, " +
-                     "       plat.nome AS plataforma_nome " +
-                     "FROM produto p " +
-                     "INNER JOIN plataforma plat ON p.plataforma_id = plat.id " +
-                     "WHERE p.id = ?";
+                "       plat.nome AS plataforma_nome " +
+                "FROM produto p " +
+                "INNER JOIN plataforma plat ON p.plataforma_id = plat.id " +
+                "WHERE p.id = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -121,7 +121,7 @@ public class ProdutoDAO {
 
     public void atualizar(Produto produto) {
         String sql = "UPDATE produto SET plataforma_id = ?, titulo = ?, valor_credito = ?, preco_venda = ?, estoque = ?, ativo = ? " +
-                     "WHERE id = ?";
+                "WHERE id = ?";
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
@@ -192,5 +192,16 @@ public class ProdutoDAO {
         p.setEstoque(rs.getInt("estoque"));
         p.setAtivo(rs.getBoolean("ativo"));
         return p;
+    }
+
+
+    public boolean baixarEstoque(int produtoId, int quantidade, Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE produto SET estoque = estoque - ? WHERE id = ? AND ativo = TRUE AND estoque >= ? ")) {
+            ps.setInt(1, quantidade);
+            ps.setInt(2, produtoId);
+            ps.setInt(3, quantidade);
+
+            return ps.executeUpdate() > 0;
+        }
     }
 }
