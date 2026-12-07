@@ -21,7 +21,7 @@ O **GameStore** é um e-commerce especializado na venda e entrega instantânea d
 3. **Checkout Transacional (ACID):** No momento da confirmação da compra, o sistema executa uma transação atômica que:
    - Valida regras de negócio e integridade de saldo/estoque.
    - Persiste a capa do `pedido`.
-   - Gera chaves exclusivas de resgate (**Códigos PIN** no formato `XXXX-YYYY-ZZZZ`) persistidas na tabela `item_pedido`.
+   - Gera chaves exclusivas de resgate (**Códigos PIN** únicos gerados via `UUID` — 1 PIN por unidade comprada) persistidas na tabela `item_pedido`.
    - Atualiza a baixa de estoque do produto.
    - Executa `commit()` ou `rollback()` em caso de falha.
 4. **Meus Gift Cards:** Área privada onde o cliente autenticado consulta o histórico de compras e visualiza seus PINs adquiridos.
@@ -38,9 +38,10 @@ A aplicação adota rigorosamente o modelo arquitetural em camadas com separaç�
            │  1. Requisições (GET/POST)
            ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ 🛡️ FILTROS & SEGURANÇA (@WebFilter & @WebListener)          │
-│ • AuthenticationFilter: intercepta e protege rotas privadas  │
+│ 🛡️ FILTROS & LISTENERS (@WebFilter & @WebListener)          │
+│ • AuthenticationFilter: login (/login) e 403 em /admin/*    │
 │ • SessionListener: auditoria de eventos e ciclo de sessão   │
+│ • AppContextListener: inicializa e fecha o pool HikariCP    │
 └──────────────────────────────┬──────────────────────────────┘
                                │ 2. Requisição autorizada
                                ▼
@@ -50,7 +51,7 @@ A aplicação adota rigorosamente o modelo arquitetural em camadas com separaç�
 │ • Padrão PRG (Post-Redirect-Get) contra reenvio de forms    │
 │ • Despacho de requisições com RequestDispatcher (forward)   │
 └──────────────────────────────┬──────────────────────────────┘
-                               │ 3. Trafega JavaBeans / DTOs
+                               │ 3. Trafega Modelos (JavaBeans)
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ 🧠 CAMADA DE NEGÓCIO (Service Layer)                        │
@@ -89,7 +90,7 @@ Para garantir que todos os participantes trabalhem em todas as camadas (DAO, Ser
 | Módulo | Responsável | Escopo Funcional | Padrões Aplicados |
 | :--- | :--- | :--- | :--- |
 | **Módulo 1: Catálogo Admin** | **Gustavo** | CRUD de Plataformas e Gift Cards, controle de preços e reposição de estoque. | DAO, Service, JSPs de Administração, HikariCP. |
-| **Módulo 2: Autenticação & Segurança** | **Davi** | Cadastro de clientes, Login, Logout e proteção de rotas privadas. | `AuthenticationFilter` (`@WebFilter`), `SessionListener`, Sessão HTTP. |
+| **Módulo 2: Autenticação & Segurança** | **Davi** | Cadastro de clientes, Login, Logout e proteção de rotas privadas. | `AuthenticationFilter` (`@WebFilter`), `SessionListener`, `AppContextListener`, BCrypt, Sessão HTTP. |
 | **Módulo 3: Vitrine & Carrinho** | **Alcindo** | Listagem inicial, filtros por plataforma, busca e gestão do carrinho de compras. | Gestão de estado em `HttpSession`, JSTL, EL, Padrão PRG. |
 | **Módulo 4: Checkout & Transação ACID** | **André** | Fechamento do pedido, transação atômica, baixa de estoque e tela "Meus Gift Cards". | Transações explícitas (`commit`/`rollback`), `RETURN_GENERATED_KEYS`, `RegraNegocioException`. |
 
@@ -100,7 +101,7 @@ Para garantir que todos os participantes trabalhem em todas as camadas (DAO, Ser
 O repositório possui uma esteira automatizada configurada em `.github/workflows/ci.yml`:
 
 * **Compilação Contínua:** Compilação do código no runner Linux com **Java 21 (Temurin)** e Gradle.
-* **Execução de Testes Automatizados:** Execução obrigatória dos testes unitários em **JUnit 5** (`./gradlew test`).
+* **Execução de Testes Automatizados:** Execução obrigatória de **31 testes unitários** em **JUnit 5** (`./gradlew test`) cobrindo os 4 módulos.
 * **Entrega Contínua (Artefato WAR):** Geração e publicação do arquivo `game-store-1.0-SNAPSHOT.war` na aba **Actions** para download imediato.
 * **Governança de Branch (Ruleset):** A branch `main` é blindada contra *direct push*. Todo código entra via Pull Request validado com o CI verde.
 
@@ -120,7 +121,7 @@ mysql -u root -p < src/main/resources/database.sql
 ```
 
 ### Passo 2: Configurar Credenciais da Conexão
-Caso suas credenciais locais do MySQL sejam diferentes do padrão (`root`/`root`), você pode definir variáveis de ambiente ou ajustar na classe `ConnectionFactory.java`:
+Caso suas credenciais locais do MySQL sejam diferentes do padrão (`root`/`root`), você pode definir as variáveis de ambiente abaixo (que têm prioridade) ou ajustar no arquivo `src/main/resources/db.properties`:
 ```bash
 export DB_URL="jdbc:mysql://localhost:3306/gamestore"
 export DB_USER="seu_usuario"
@@ -150,6 +151,15 @@ O pacote compilado será gerado em: `build/libs/game-store-1.0-SNAPSHOT.war`.
    ```
 3. Acesse no navegador:
    👉 **`http://localhost:8080/game-store/`**
+
+### Credenciais de Teste (Seed do `database.sql` com BCrypt)
+* **Administrador:** `admin@gamestore.com` / `admin123`
+* **Cliente:** `cliente@gamestore.com` / `cliente123`
+
+### Rotas Principais
+* **Públicas:** `/vitrine`, `/carrinho`, `/login`, `/cadastro`, `/logout`
+* **Privadas (Cliente autenticado):** `/checkout`, `/meus-pedidos`
+* **Administrativas (`ADMIN`):** `/admin/produtos`, `/admin/plataformas`
 
 ---
 
