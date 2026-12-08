@@ -14,7 +14,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.math.BigDecimal;
 
-@WebServlet("/admin/produtos")
+@WebServlet(urlPatterns = {"/admin", "/admin/produtos"})
 public class AdminProdutoServlet extends HttpServlet {
 
     private ProdutoService produtoService;
