@@ -118,7 +118,7 @@
                     <a class="gs-nav-link" href="${pageContext.request.contextPath}/meus-pedidos">Meus Gift Cards</a>
 
                     <c:if test="${sessionScope.usuarioLogado.admin}">
-                        <a class="gs-nav-link" href="${pageContext.request.contextPath}/admin">Painel Admin</a>
+                        <a class="gs-nav-link" href="${pageContext.request.contextPath}/admin/produtos">Painel Admin</a>
                     </c:if>
 
                     <span class="gs-user-chip">
